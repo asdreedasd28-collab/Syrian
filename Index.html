@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>متابعة التوظيف</title>
+<meta name="claude:search" content="لوحة متابعة مرشحين للتوظيف بالعربية: إحصاءات الحالات ومراحل العقد، جدول قابل للتعديل والحذف والبحث، واستيراد وتصدير ملفات إكسل. تعمل مع مشاركة مباشرة بين أكثر من شخص.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --paper: #f5f3ee;
+  --surface: #fffdf9;
+  --ink: #1c2b33;
+  --muted: #66727b;
+  --rule: #ddd7c8;
+  --teal: #1f6f6b;
+  --ok: #2f6b45;
+  --wait: #9a6412;
+  --bad: #a3372b;
+  --slate: #4a5a64;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #161d21; --surface: #1d262b; --ink: #e9e6de; --muted: #9aa5ad;
+    --rule: #33414a; --teal: #58b3ad; --ok: #7fc48f; --wait: #e0b367; --bad: #e08a80; --slate: #aab6be;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #161d21; --surface: #1d262b; --ink: #e9e6de; --muted: #9aa5ad;
+  --rule: #33414a; --teal: #58b3ad; --ok: #7fc48f; --wait: #e0b367; --bad: #e08a80; --slate: #aab6be;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 15px; line-height: 1.6;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+main { max-width: 1200px; margin: 0 auto; padding: 24px 18px 48px; }
+header.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+h1 { font-size: 26px; font-weight: 700; margin: 0; }
+.sub { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+button, select, input, textarea {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 8px; padding: 8px 12px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--teal); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--teal); color: #fff; border-color: var(--teal); }
+button.danger { color: var(--bad); }
+button.danger.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+.notice { background: var(--surface); border: 1px dashed var(--rule); border-radius: 10px; padding: 12px 14px; color: var(--muted); margin-bottom: 16px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.stat { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.stat .n { font-size: 28px; font-weight: 700; line-height: 1.2; }
+.stat .l { color: var(--muted); font-size: 13px; }
+.stat.ok .n { color: var(--ok); } .stat.wait .n { color: var(--wait); } .stat.bad .n { color: var(--bad); }
+
+.bars { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; }
+.bars h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+.bar-row { display: grid; grid-template-columns: 170px 1fr 40px; gap: 10px; align-items: center; margin: 6px 0; font-size: 14px; }
+.bar-track { background: var(--paper); border-radius: 4px; height: 10px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--slate); border-radius: 4px; transition: width .3s; }
+.bar-row.ok .bar-fill { background: var(--ok); } .bar-row.wait .bar-fill { background: var(--wait); } .bar-row.bad .bar-fill { background: var(--bad); }
+.bar-row .c { text-align: left; font-variant-numeric: tabular-nums; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.toolbar input[type="search"] { flex: 1 1 220px; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; min-width: 980px; }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--rule); text-align: right; vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--paper); position: sticky; top: 0; }
+tr:last-child td { border-bottom: 0; }
+td.name { font-weight: 600; white-space: nowrap; }
+td.small { font-size: 13px; color: var(--muted); }
+td.clip { max-width: 260px; min-width: 180px; }
+td select { padding: 5px 8px; font-size: 14px; }
+td.op { white-space: nowrap; }
+td.op button { padding: 5px 9px; font-size: 13px; margin-inline-start: 4px; }
+.count { color: var(--muted); font-size: 13px; margin: 10px 2px 0; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 12px; padding: 22px; width: min(620px, 94vw); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h2 { margin: 0 0 14px; font-size: 19px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid2 .full { grid-column: 1 / -1; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+label input, label select, label textarea { color: var(--ink); width: 100%; }
+textarea { min-height: 70px; resize: vertical; }
+.dlg-actions { display: flex; gap: 8px; justify-content: flex-start; margin-top: 16px; flex-wrap: wrap; }
+.status-line { margin-top: 12px; color: var(--muted); font-size: 14px; min-height: 20px; }
+
+:root { --ok-bg: #e3f1e6; --ok-fg: #1f4d2f; --wait-bg: #fbf0d9; --wait-fg: #6e4a0c; --bad-bg: #f8e1dd; --bad-fg: #7a2219; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ok-bg: #20352a; --ok-fg: #9fd9ab; --wait-bg: #3a2e17; --wait-fg: #f0cd8f; --bad-bg: #3d211d; --bad-fg: #f0b1a8; } }
+:root[data-theme="dark"] { --ok-bg: #20352a; --ok-fg: #9fd9ab; --wait-bg: #3a2e17; --wait-fg: #f0cd8f; --bad-bg: #3d211d; --bad-fg: #f0b1a8; }
+select.st-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok); font-weight: 600; }
+select.st-wait { background: var(--wait-bg); color: var(--wait-fg); border-color: var(--wait); font-weight: 600; }
+select.st-bad { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad); font-weight: 600; }
+.alert-bar { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--bad); border-inline-start: 6px solid var(--bad); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+.alert-bar[hidden] { display: none; }
+.alert-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); flex: 0 0 auto; animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.alert-body { flex: 1; }
+.alert-text { font-weight: 600; white-space: pre-wrap; }
+.alert-editor summary { cursor: pointer; font-weight: 600; }
+.alert-editor textarea { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .alert-dot { animation: none; } }
+@media (max-width: 640px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: 120px 1fr 34px; }
+  h1 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <h1>متابعة التوظيف</h1>
+      <p class="sub" id="sync">جاري الاتصال...</p>
+    </div>
+    <div class="actions">
+      <button id="btnImport">استيراد من إكسل</button>
+      <button id="btnExport">تصدير إلى إكسل</button>
+      <button class="primary" id="btnNew">مرشح جديد</button>
+      <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+  </header>
+
+  <div class="notice" id="noticeBox" hidden></div>
+
+  <section class="alert-bar" id="alertBar" role="alert" hidden>
+    <span class="alert-dot" aria-hidden="true"></span>
+    <div class="alert-body"><div class="alert-text" id="alertText"></div><div class="meta" id="alertMeta"></div></div>
+    <button id="alertDismiss">تم الاطلاع</button>
+  </section>
+
+  <details class="bars alert-editor">
+    <summary>تنبيه للفريق</summary>
+    <label>نص التنبيه<textarea id="alertInput" placeholder="مثال: يرجى مراجعة مقابلات الحرس وتحديث الحالات"></textarea></label>
+    <div class="dlg-actions"><button class="primary" id="alertPost">نشر التنبيه</button><button id="alertClear">إزالة التنبيه الحالي</button></div>
+  </details>
+
+  <section class="stats" id="stats" aria-label="ملخص الأرقام"></section>
+
+  <section class="bars" aria-label="توزيع الحالات">
+    <h2>توزيع الحالات</h2>
+    <div id="bars"></div>
+  </section>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="ابحث بالاسم أو الشاغر أو الفرع" aria-label="بحث">
+    <select id="fStatus" aria-label="فلتر الحالة"></select>
+    <select id="fStage" aria-label="فلتر مرحلة العقد"></select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>الاسم الثلاثي</th><th>الفرع</th><th>الشاغر</th><th>تاريخ المقابلة</th>
+          <th>الحالة</th><th>مرحلة العقد</th><th>رأي القوى البشرية</th><th>ملاحظات</th><th>المسؤول</th><th>آخر تحديث</th><th>الخطوة القادمة</th><th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <p class="count" id="count"></p>
+  <p class="status-line" id="statusLine" role="status" aria-live="polite"></p>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <h2 id="dlgTitle">مرشح جديد</h2>
+  <div class="grid2">
+    <label>الاسم الثلاثي<input id="f_name" required></label>
+    <label>الفرع<input id="f_branch" list="branches"></label>
+    <label>الشاغر<input id="f_position"></label>
+    <label>تاريخ المقابلة<input id="f_interviewDate" placeholder="يوم/شهر/سنة"></label>
+    <label>الحالة<select id="f_status"></select></label>
+    <label>مرحلة العقد<select id="f_stage"></select></label>
+    <label>المسؤول<input id="f_owner"></label>
+    <label>الخطوة القادمة<input id="f_nextStep"></label>
+    <label class="full">رأي القوى البشرية<textarea id="f_hrOpinion"></textarea></label>
+    <label class="full">ملاحظات<textarea id="f_notes"></textarea></label>
+  </div>
+  <div class="dlg-actions">
+    <button class="primary" id="dlgSave">حفظ</button>
+    <button id="dlgCancel">إلغاء</button>
+  </div>
+  <p class="status-line" id="dlgError"></p>
+</dialog>
+
+<datalist id="branches">
+  <option>اعلام الجامعة</option><option>الإعلام الحربي</option><option>الإنتاج المرئي</option>
+  <option>التخطيط</option><option>التوجيه المعنوي</option><option>أمن الإدارة</option>
+  <option>قسم الامداد والتموين</option><option>القوى البشرية</option><option>قسم المركبات</option><option>فرع التصميم</option>
+</datalist>
+
+<script>
+const STATUSES = ["مرشح", "بانتظار النتيجة", "قيد المعالجة", "مقبول", "مقبول بالحد الأدنى", "مؤجل", "مرفوض"];
+const STAGES = ["لا يوجد", "قيد المعالجة", "توجيه للتجنيد", "نقل عسكري", "تثبيت العقد", "مكتمل"];
+const STATUS_CLASS = { "مقبول": "ok", "مقبول بالحد الأدنى": "ok", "مرفوض": "bad", "مؤجل": "wait", "قيد المعالجة": "wait", "بانتظار النتيجة": "wait", "مرشح": "wait" };
+const FIELDS = ["branch", "name", "position", "interviewDate", "status", "stage", "hrOpinion", "owner", "nextStep", "notes"];
+const EXPORT_HEADERS = { branch: "الفرع", name: "الاسم الثلاثي", position: "الشاغر", interviewDate: "تاريخ المقابلة", status: "الحالة", stage: "مرحلة العقد", hrOpinion: "رأي القوى البشرية", owner: "المسؤول", updated: "آخر تحديث", nextStep: "الخطوة القادمة", notes: "ملاحظات" };
+const IMPORT_ALIASES = {
+  branch: ["الفرع"], name: ["الاسم الثلاثي", "الاسم"], position: ["الشاغر"],
+  interviewDate: ["تاريخ المقابلة", "تارخ المقابلة"], status: ["الحالة"],
+  hrOpinion: ["رأي القوى البشرية", "رأي القوى البشرية2"], stage: ["مرحلة العقد"],
+  owner: ["المسؤول", "اسم المسؤول"], notes: ["ملاحظات", "السبب"], notes2: ["ملاحظات 2", "ملاحظات2"], nextStep: ["الخطوة القادمة"]
+};
+
+const $ = (s) => document.querySelector(s);
+const rows = new Map();
+let db = null, downloads = null, canWrite = false, armedId = null, armedTimer = null, editingId = null;
+
+function el(tag, props = {}, kids = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const c of kids) n.append(c);
+  return n;
+}
+function todayStr() {
+  const d = new Date();
+  const p = (x) => String(x).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+function setStatus(msg, isError = false) {
+  const s = $("#statusLine");
+  s.textContent = msg;
+  s.style.color = isError ? "var(--bad)" : "var(--muted)";
+}
+function selectOptions(sel, items, withAll = false) {
+  sel.replaceChildren(...(withAll ? [el("option", { value: "", text: "كل الحالات" })] : []), ...items.map((v) => el("option", { value: v, text: v })));
+}
+
+function fillSelects() {
+  selectOptions($("#fStatus"), STATUSES, true);
+  selectOptions($("#fStage"), STAGES, false);
+  $("#fStage").prepend(el("option", { value: "", text: "كل المراحل" }));
+  $("#fStage").value = "";
+  selectOptions($("#f_status"), STATUSES);
+  selectOptions($("#f_stage"), STAGES);
+}
+
+function filtered() {
+  const q = $("#q").value.trim();
+  const fs = $("#fStatus").value, fg = $("#fStage").value;
+  return [...rows.values()].filter((r) =>
+    (!fs || r.status === fs) &&
+    (!fg || r.stage === fg) &&
+    (!q || [r.name, r.position, r.branch].some((x) => (x || "").includes(q)))
+  );
+}
+
+function renderStats() {
+  const all = [...rows.values()];
+  const count = (s) => all.filter((r) => r.status === s).length;
+  const accepted = count("مقبول") + count("مقبول بالحد الأدنى");
+  const waiting = count("مرشح") + count("بانتظار النتيجة") + count("قيد المعالجة");
+  const directed = all.filter((r) => r.stage === "توجيه للتجنيد").length;
+  const cards = [
+    el("div", { class: "stat" }, [el("div", { class: "n", text: String(all.length) }), el("div", { class: "l", text: "إجمالي المرشحين" })]),
+    el("div", { class: "stat ok" }, [el("div", { class: "n", text: String(accepted) }), el("div", { class: "l", text: "مقبول" })]),
+    el("div", { class: "stat wait" }, [el("div", { class: "n", text: String(waiting) }), el("div", { class: "l", text: "قيد الانتظار أو المعالجة" })]),
+    el("div", { class: "stat wait" }, [el("div", { class: "n", text: String(count("مؤجل")) }), el("div", { class: "l", text: "مؤجل" })]),
+    el("div", { class: "stat bad" }, [el("div", { class: "n", text: String(count("مرفوض")) }), el("div", { class: "l", text: "مرفوض" })]),
+    el("div", { class: "stat" }, [el("div", { class: "n", text: String(directed) }), el("div", { class: "l", text: "موجّه للتجنيد" })]),
+  ];
+  $("#stats").replaceChildren(...cards);
+
+  const max = Math.max(1, ...STATUSES.map(count));
+  $("#bars").replaceChildren(...STATUSES.map((s) => {
+    const c = count(s);
+    return el("div", { class: `bar-row ${STATUS_CLASS[s] || ""}` }, [
+      el("span", { text: s }),
+      el("div", { class: "bar-track" }, [el("div", { class: "bar-fill", style: `width:${(c / max) * 100}%` })]),
+      el("span", { class: "c", text: String(c) }),
+    ]);
+  }));
+}
+
+function renderTable() {
+  const list = filtered();
+  const tbody = $("#tbody");
+  if (!list.length) {
+    tbody.replaceChildren(el("tr", {}, [el("td", { colspan: "13", class: "empty", text: rows.size ? "لا توجد نتائج تطابق الفلتر." : "لا توجد بيانات بعد. أضف مرشحاً أو استورد ملف إكسل." })]));
+  } else {
+    tbody.replaceChildren(...list.map((r, i) => {
+      const statusSel = el("select", { "aria-label": "الحالة" });
+      if (!canWrite) statusSel.disabled = true;
+      selectOptions(statusSel, STATUSES);
+      statusSel.value = r.status || "مرشح";
+      tintSelect(statusSel);
+      statusSel.addEventListener("change", () => { tintSelect(statusSel); patch(r.id, { status: statusSel.value }); });
+      const stageSel = el("select", { "aria-label": "مرحلة العقد" });
+      selectOptions(stageSel, STAGES);
+      stageSel.value = r.stage || "لا يوجد";
+      stageSel.addEventListener("change", () => patch(r.id, { stage: stageSel.value }));
+      if (!canWrite) stageSel.disabled = true;
+
+      const delBtn = el("button", { class: "danger", text: "حذف" });
+      delBtn.addEventListener("click", () => onDelete(r.id, delBtn));
+      const editBtn = el("button", { text: "تعديل" });
+      editBtn.addEventListener("click", () => openDialog(r.id));
+      if (!canWrite) { editBtn.disabled = true; delBtn.disabled = true; }
+
+      return el("tr", {}, [
+        el("td", { class: "small", text: String(i + 1) }),
+        el("td", { class: "name", text: r.name || "" }),
+        el("td", { text: r.branch || "" }),
+        el("td", { text: r.position || "" }),
+        el("td", { text: r.interviewDate || "" }),
+        el("td", {}, [statusSel]),
+        el("td", {}, [stageSel]),
+        el("td", { class: "small clip", title: r.hrOpinion || "", text: r.hrOpinion || "" }),
+        el("td", { class: "small clip", title: r.notes || "", text: r.notes || "" }),
+        el("td", { text: r.owner || "" }),
+        el("td", { class: "small", text: r.updated || "" }),
+        el("td", { class: "small", text: r.nextStep || "" }),
+        el("td", { class: "op" }, [editBtn, delBtn]),
+      ]);
+    }));
+  }
+  $("#count").textContent = `يعرض ${list.length} من ${rows.size}`;
+}
+
+function render() { renderStats(); renderTable(); }
+
+function tintSelect(sel) {
+  sel.classList.remove("st-ok", "st-wait", "st-bad");
+  const c = STATUS_CLASS[sel.value];
+  if (c) sel.classList.add("st-" + c);
+}
+
+let alertState = null;
+function renderAlert() {
+  const bar = $("#alertBar");
+  const a = alertState;
+  let seen = null;
+  try { seen = localStorage.getItem("alertSeen"); } catch (e) {}
+  const show = !!(a && a.active && a.text && seen !== String(a.updatedAt));
+  bar.hidden = !show;
+  if (show) {
+    $("#alertText").textContent = a.text;
+    $("#alertMeta").textContent = `من: ${a.by || "المدير"}${a.date ? " · " + a.date : ""}`;
+  }
+}
+function dismissAlert() {
+  try { if (alertState) localStorage.setItem("alertSeen", String(alertState.updatedAt)); } catch (e) {}
+  renderAlert();
+}
+async function postAlert() {
+  const text = $("#alertInput").value.trim();
+  if (!text) { setStatus("اكتب نص التنبيه أولاً.", true); return; }
+  if (!db) return;
+  try {
+    await db.doc("meta/alert").set({ active: true, text, by: "المدير", date: todayStr(), updatedAt: Date.now() });
+    $("#alertInput").value = "";
+    setStatus("تم نشر التنبيه.");
+  } catch (e) { setStatus("تعذّر نشر التنبيه.", true); console.error(e); }
+}
+async function clearAlert() {
+  if (!db) return;
+  try {
+    await db.doc("meta/alert").set({ active: false, text: "", by: "", date: "", updatedAt: Date.now() });
+    setStatus("تم إزالة التنبيه.");
+  } catch (e) { setStatus("تعذّر إزالة التنبيه.", true); console.error(e); }
+}
+
+async function patch(id, changes) {
+  if (!canWrite) return;
+  try {
+    await db.collection("candidates").doc(id).update({ ...changes, updated: todayStr() });
+    setStatus("تم الحفظ.");
+  } catch (e) {
+    setStatus("تعذّر الحفظ. تأكد من صلاحياتك وحاول مرة ثانية.", true);
+    console.error(e);
+  }
+}
+
+function onDelete(id, btn) {
+  if (armedId !== id) {
+    clearTimeout(armedTimer);
+    document.querySelectorAll("button.armed").forEach((b) => { b.classList.remove("armed"); b.textContent = "حذف"; });
+    armedId = id;
+    btn.classList.add("armed");
+    btn.textContent = "تأكيد الحذف";
+    armedTimer = setTimeout(() => { armedId = null; btn.classList.remove("armed"); btn.textContent = "حذف"; }, 4000);
+    return;
+  }
+  clearTimeout(armedTimer);
+  armedId = null;
+  db.collection("candidates").doc(id).delete()
+    .then(() => setStatus("تم حذف المرشح."))
+    .catch((e) => { setStatus("تعذّر الحذف.", true); console.error(e); });
+}
+
+function openDialog(id = null) {
+  editingId = id;
+  const r = id ? rows.get(id) : {};
+  $("#dlgTitle").textContent = id ? "تعديل بيانات المرشح" : "مرشح جديد";
+  $("#f_name").value = r.name || "";
+  $("#f_branch").value = r.branch || "";
+  $("#f_position").value = r.position || "";
+  $("#f_interviewDate").value = r.interviewDate || (id ? "" : todayStr());
+  $("#f_status").value = r.status || "مرشح";
+  $("#f_stage").value = r.stage || "لا يوجد";
+  $("#f_owner").value = r.owner || "";
+  $("#f_nextStep").value = r.nextStep || "";
+  $("#f_hrOpinion").value = r.hrOpinion || "";
+  $("#f_notes").value = r.notes || "";
+  $("#dlgError").textContent = "";
+  $("#dlg").showModal();
+  $("#f_name").focus();
+}
+
+async function saveDialog() {
+  const name = $("#f_name").value.trim();
+  if (!name) { $("#dlgError").textContent = "اكتب الاسم الثلاثي قبل الحفظ."; return; }
+  const data = {
+    name,
+    branch: $("#f_branch").value.trim(),
+    position: $("#f_position").value.trim(),
+    interviewDate: $("#f_interviewDate").value.trim(),
+    status: $("#f_status").value,
+    stage: $("#f_stage").value,
+    owner: $("#f_owner").value.trim(),
+    nextStep: $("#f_nextStep").value.trim(),
+    hrOpinion: $("#f_hrOpinion").value.trim(),
+    notes: $("#f_notes").value.trim(),
+    updated: todayStr(),
+  };
+  try {
+    if (editingId) await db.collection("candidates").doc(editingId).update(data);
+    else await db.collection("candidates").add({ ...data, createdAt: Date.now() });
+    $("#dlg").close();
+    setStatus("تم حفظ المرشح.");
+  } catch (e) {
+    $("#dlgError").textContent = "تعذّر الحفظ. حاول مرة ثانية.";
+    console.error(e);
+  }
+}
+
+function normStatus(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "مرشح";
+  if (STATUSES.includes(s)) return s;
+  if (s.includes("مقبول") && s.includes("حد")) return "مقبول بالحد الأدنى";
+  if (s.includes("مقبول")) return "مقبول";
+  if (s.includes("مرفوض")) return "مرفوض";
+  if (s.includes("مؤجل")) return "مؤجل";
+  if (s.includes("قيد")) return "قيد المعالجة";
+  if (s.includes("بانتظار")) return "بانتظار النتيجة";
+  return "مرشح";
+}
+function normStage(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "لا يوجد";
+  if (STAGES.includes(s)) return s;
+  if (s.includes("اخطار") || s.includes("توجيه")) return "توجيه للتجنيد";
+  if (s.includes("نقل")) return "نقل عسكري";
+  if (s.includes("تثبيت")) return "تثبيت العقد";
+  if (s.includes("قيد")) return "قيد المعالجة";
+  return "لا يوجد";
+}
+function pick(row, keys) {
+  for (const k of keys) {
+    const v = row[k];
+    if (v === undefined || v === null || String(v).trim() === "") continue;
+    if (v instanceof Date) return `${String(v.getDate()).padStart(2, "0")}/${String(v.getMonth() + 1).padStart(2, "0")}/${v.getFullYear()}`;
+    return String(v).trim();
+  }
+  return "";
+}
+
+async function onImportFile(file) {
+  if (!canWrite) { setStatus("ليس لديك صلاحية الاستيراد.", true); return; }
+  setStatus("جاري قراءة الملف...");
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array", cellDates: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    let added = 0, skipped = 0;
+    for (const raw of data) {
+      const row = {};
+      for (const [field, keys] of Object.entries(IMPORT_ALIASES)) row[field] = pick(raw, keys);
+      if (!row.name) { skipped++; continue; }
+      const notes = [row.notes, row.notes2].filter(Boolean).join(" | ");
+      await db.collection("candidates").add({
+        branch: row.branch, name: row.name, position: row.position,
+        interviewDate: row.interviewDate, status: normStatus(row.status),
+        stage: normStage(row.stage || row.notes), hrOpinion: row.hrOpinion,
+        owner: row.owner, nextStep: row.nextStep, notes,
+        updated: todayStr(), createdAt: Date.now() + added,
+      });
+      added++;
+    }
+    setStatus(`تم استيراد ${added} مرشح${skipped ? `، وتم تجاهل ${skipped} سطر بدون اسم` : ""}.`);
+  } catch (e) {
+    setStatus("تعذّر قراءة الملف. تأكد أنه ملف إكسل أو CSV صالح.", true);
+    console.error(e);
+  }
+}
+
+async function exportExcel() {
+  const list = [...rows.values()];
+  const out = list.map((r) => {
+    const o = {};
+    for (const [k, h] of Object.entries(EXPORT_HEADERS)) o[h] = r[k] || "";
+    return o;
+  });
+  const ws = XLSX.utils.json_to_sheet(out);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "المرشحين");
+  const bytes = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const filename = `متابعة_التوظيف_${todayStr().replaceAll("/", "-")}.xlsx`;
+  if (downloads) {
+    try {
+      await downloads.save({ filename, data: blob });
+      setStatus("تم تجهيز ملف الإكسل.");
+    } catch (e) {
+      setStatus("لم يتم حفظ الملف.", true);
+    }
+  } else {
+    setStatus("التصدير غير متاح في هذا العرض.", true);
+  }
+}
+
+function wireUI() {
+  fillSelects();
+  $("#q").addEventListener("input", renderTable);
+  $("#fStatus").addEventListener("change", renderTable);
+  $("#fStage").addEventListener("change", renderTable);
+  $("#btnNew").addEventListener("click", () => openDialog(null));
+  $("#dlgSave").addEventListener("click", saveDialog);
+  $("#dlgCancel").addEventListener("click", () => $("#dlg").close());
+  $("#btnImport").addEventListener("click", () => $("#fileIn").click());
+  $("#fileIn").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) onImportFile(f); e.target.value = ""; });
+  $("#btnExport").addEventListener("click", exportExcel);
+  $("#alertDismiss").addEventListener("click", dismissAlert);
+  $("#alertPost").addEventListener("click", postAlert);
+  $("#alertClear").addEventListener("click", clearAlert);
+}
+
+function subscribe() {
+  db.collection("candidates").orderBy("createdAt", "asc").onSnapshot(
+    (snap) => {
+      rows.clear();
+      for (const d of snap.docs) rows.set(d.id, { id: d.id, ...d.data() });
+      $("#sync").textContent = "متصل ومتزامن مع الفريق. أي تعديل يظهر عند الجميع فوراً.";
+      render();
+    },
+    (err) => { $("#sync").textContent = "تعذّر تحميل البيانات."; console.error(err); }
+  );
+  db.doc("meta/alert").onSnapshot(
+    (snap) => { alertState = snap.exists ? snap.data() : null; renderAlert(); },
+    () => {}
+  );
+}
+
+async function init() {
+  wireUI();
+  render();
+  const claudeApi = window.claude;
+  try {
+    db = claudeApi ? await claudeApi.use("db") : null;
+    downloads = claudeApi ? await claudeApi.use("downloads") : null;
+  } catch (e) { db = null; }
+  if (!db) {
+    $("#sync").textContent = "غير متصل بقاعدة البيانات.";
+    const n = $("#noticeBox");
+    n.hidden = false;
+    n.textContent = "البيانات غير متاحة الآن. سجّل دخولك أو افتح الرابط من حسابك لعرض المرشحين وتعديلهم.";
+    ["#btnImport", "#btnNew", "#btnExport"].forEach((s) => $(s).disabled = true);
+    return;
+  }
+  canWrite = true;
+  subscribe();
+  if (!downloads) $("#btnExport").disabled = true;
+}
+
+init();
+</script>
+</body>
+</html>
